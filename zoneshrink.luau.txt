@@ -1,0 +1,52 @@
+--!strict
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local zonePart = script.Parent :: Part -- Assumes script is inside a cylinder or block zone
+local DAMAGE_INTERVAL = 1.0 -- How often to damage players outside (in seconds)
+local DAMAGE_AMOUNT = 15
+local SHRINK_SPEED = 0.2 -- Studs per second
+
+local lastDamageTime = 0
+
+-- Function to check if a player is inside the zone radius
+local function isInsideZone(character: Model): boolean
+	local hrp = character:FindFirstChild("HumanoidRootPart") :: BasePart
+	if not hrp then return false end
+	
+	-- Calculate horizontal distance (ignoring Y height/altitude)
+	local zonePosition = Vector3.new(zonePart.Position.X, 0, zonePart.Position.Z)
+	local playerPosition = Vector3.new(hrp.Position.X, 0, hrp.Position.Z)
+	
+	local distance = (zonePosition - playerPosition).Magnitude
+	local zoneRadius = zonePart.Size.X / 2 -- Assumes symmetrical cylinder X/Z
+	
+	return distance <= zoneRadius
+end
+
+-- Continuous game loop using Heartbeat for smooth physics/movement updates
+RunService.Heartbeat:Connect(function(deltaTime: number)
+	-- 1. Shrink the zone over time smoothly
+	if zonePart.Size.X > 5 then
+		local currentSize = zonePart.Size
+		local newSize = Vector3.new(currentSize.X - (SHRINK_SPEED * deltaTime), currentSize.Y, currentSize.Z - (SHRINK_SPEED * deltaTime))
+		zonePart.Size = newSize
+	end
+	
+	-- 2. Deal damage to players caught outside the zone boundary
+	if os.clock() - lastDamageTime >= DAMAGE_INTERVAL then
+		lastDamageTime = os.clock()
+		
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			if character then
+				local humanoid = character:FindFirstChildOfClass("Humanoid")
+				if humanoid and humanoid.Health > 0 then
+					if not isInsideZone(character) then
+						humanoid:TakeDamage(DAMAGE_AMOUNT)
+					end
+				end
+			end
+		end
+	end
+end)

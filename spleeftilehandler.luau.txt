@@ -1,0 +1,43 @@
+--!strict
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+local tile = script.Parent :: Part
+local isSteppedOn = false
+
+-- Configuration
+local DELAY_BEFORE_FALL = 0.5 -- Time player has to run off the tile
+local FADE_TIME = 0.3
+
+local function onTouched(otherPart: BasePart)
+    if isSteppedOn then return end
+    
+    -- Check if a valid player stepped on the tile
+    local character = otherPart.Parent
+    if not character then return end
+    
+    local player = Players:GetPlayerFromCharacter(character)
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    
+    -- Ensure it's a living player and they aren't just hitting it with a dropped accessory
+    if player and humanoid and humanoid.Health > 0 then
+        isSteppedOn = true
+        
+        -- Visual warning: Change color to red
+        tile.BrickColor = BrickColor.new("Really red")
+        task.wait(DELAY_BEFORE_FALL)
+        
+        -- Smoothly fade the tile away before destroying it
+        tile.CanCollide = false
+        
+        local tweenInfo = TweenInfo.new(FADE_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        local fadeTween = TweenService:Create(tile, tweenInfo, {Transparency = 1})
+        
+        fadeTween:Play()
+        fadeTween.Completed:Connect(function()
+            tile:Destroy()
+        end)
+    end
+end
+
+tile.Touched:Connect(onTouched)
